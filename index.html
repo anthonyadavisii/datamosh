@@ -66,10 +66,10 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <button id="frzBtn" aria-pressed="false" title="Freeze the picture while recording keeps going">Freeze</button>
     <button id="playBtn">Pause</button>
     <button id="restartBtn">Restart</button>
-    <button id="recBtn">Record</button>
+    <button id="recBtn" title="Start or stop recording (Enter)">Record</button>
     <span class="time" id="time"></span>
   </div>
-  <p class="keys">Click the tool once so the keys reach it. <kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
+  <p class="keys">Click the tool once so the keys reach it. <kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> randomize · <kbd>D</kbd> default settings · <kbd>Enter</kbd> record</p>
 
   <style>
   .result{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
@@ -118,7 +118,7 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
     <label class="chk" style="margin:0 0 12px"><input type="checkbox" id="loop"> Loop clips (record until you press Stop)</label>
     <label class="add">+ Add video clips<input type="file" id="fileIn" accept="video/*" multiple></label>
   </div>
-  <div class="fxrow"><button id="resetBtn" title="Put color, glitch and sound settings back to their defaults">Reset settings</button><button id="randBtn" title="Pick random color and glitch settings">Randomize</button></div>
+  <div class="fxrow"><button id="resetBtn" title="Put color, glitch and sound settings back to their defaults (D)">Reset settings</button><button id="randBtn" title="Pick random color and glitch settings (R)">Randomize</button></div>
   <div class="box">
     <h2>Color</h2>
     <label class="ctl">Look
@@ -496,14 +496,14 @@ const bb=$('bloomBtn');
 bb.addEventListener('pointerdown',e=>{e.preventDefault();setBloom(true)});
 for(const ev of['pointerup','pointerleave','pointercancel'])bb.addEventListener(ev,()=>setBloom(false));
 /* shortcuts work wherever focus is; they never reach dropdowns or re-click buttons */
-const KEYS=new Set(['m','b','k','f','r',' ']);
+const KEYS=new Set(['m','b','k','f','r','d','enter',' ']);
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();if(!KEYS.has(k))return;
   e.preventDefault();e.stopPropagation();
   if(e.repeat)return;
   if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}else if(k==='f')setFreeze(!freeze)
-  else if(k===' ')setPlay(!playing);else if(k==='r')$('recBtn').click();
+  else if(k===' ')setPlay(!playing);else if(k==='r')$('randBtn').click();else if(k==='d')$('resetBtn').click();else if(k==='enter')$('recBtn').click();
 },true);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS.has(k))e.preventDefault();if(k==='b')setBloom(false)},true);
 addEventListener('blur',()=>setBloom(false));
