@@ -136,6 +136,10 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
   </div>
   <div class="box">
     <h2>Glitch</h2>
+    <label class="ctl">Mosh strength <output id="strO">70%</output>
+      <input type="range" id="str" min="0.3" max="1" step="0.05" value="0.7">
+      <small>Lower lets the smear fade back to the clean picture. 100% never fades.</small></label>
+    <label class="chk"><input type="checkbox" id="seekMosh"> Mosh when seeking</label>
     <label class="chk"><input type="checkbox" id="auto" checked> Auto-mosh at every cut</label>
     <label class="ctl">Auto-mosh length <output id="autoLenO">3 s</output>
       <input type="range" id="autoLen" min="0.5" max="10" step="0.5" value="3"></label>
@@ -178,8 +182,8 @@ let rec=null,chunks=[],recExt='webm',resBlob=null,dl=null;
 let audioCtx=null,adest=null,fxIn=null,dryG=null,wetG=null,conv=null,revSrc=null,irTimer=0;
 let freeze=false,revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
 const S={};
-const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s'};
-function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
+const fmt={str:v=>Math.round(v*100)+'%',autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s'};
+function readS(){for(const k of['str','autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.seekMosh=$('seekMosh').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
 readS();
 document.querySelectorAll('aside input,aside select').forEach(e=>{if(e.type==='file')return;e.addEventListener('input',()=>{
   readS();if(e.id==='res'||e.id==='block')resize();if(e.id==='rmix')applyMix();
@@ -279,12 +283,12 @@ function frame(){
   const on=mosh||performance.now()<autoUntil;
   badge(on);
   if(!on||!buf||buf.length!==cur.length||!aPrev||refresh){
-    refresh=false;buf=new Uint8ClampedArray(cur);prevSrc=new Uint8ClampedArray(cur);nb=new Uint8ClampedArray(cur.length);aPrev=g;vec=null;
+    refresh=refresh>1?refresh-1:0;buf=new Uint8ClampedArray(cur);prevSrc=new Uint8ClampedArray(cur);nb=new Uint8ClampedArray(cur.length);aPrev=g;vec=null;
     show(cur);return;
   }
   const bw=W/S.block,bh=H/S.block;
   if(!(bloom&&vec&&vec.length===bw*bh*2))vec=match(aPrev,g,aw,bw,bh,S.range);
-  const B=S.block,gain=S.gain,r=S.resid;
+  const B=S.block,gain=S.gain,r=S.resid,hl=(1-S.str)**2*0.25;
   for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){
     const k=(by*bw+bx)*2,dx=Math.round(vec[k]*sc*gain),dy=Math.round(vec[k+1]*sc*gain);
     for(let y=0;y<B;y++){
@@ -294,6 +298,7 @@ function frame(){
         const si=(sy*W+sx)*4,di=(ty*W+tx)*4;
         if(r>0){nb[di]=buf[si]+r*(cur[di]-prevSrc[si]);nb[di+1]=buf[si+1]+r*(cur[di+1]-prevSrc[si+1]);nb[di+2]=buf[si+2]+r*(cur[di+2]-prevSrc[si+2])}
         else{nb[di]=buf[si];nb[di+1]=buf[si+1];nb[di+2]=buf[si+2]}
+        if(hl>0){nb[di]+=(cur[di]-nb[di])*hl;nb[di+1]+=(cur[di+1]-nb[di+1])*hl;nb[di+2]+=(cur[di+2]-nb[di+2])*hl}
         nb[di+3]=255;
       }
     }
@@ -369,6 +374,7 @@ function seekTo(g){
   if(!clips.length)return;const T=total();g=Math.max(0,Math.min(g,T-0.05));
   let i=0,st=0;while(i<clips.length-1&&g>=st+len(clips[i])){st+=len(clips[i]);i++}
   const local=g-st,c=clips[i];
+  if(!S.seekMosh){refresh=3;autoUntil=0}
   if(i!==ci||(c.rev&&!c.frames)){load(i,playing,local);return}
   if(c.rev){revT=Math.min(local,c.dur);revIdx=-1;if(playing&&!freeze)startRevAudio()}
   else{vid.currentTime=local;lastT=-1}
@@ -517,7 +523,7 @@ function setFreeze(v){
 }
 function setBloom(v){bloom=v;$('bloomBtn').setAttribute('aria-pressed',v)}
 $('moshBtn').onclick=()=>setMosh(!mosh);
-const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize'];
+const FX=['color','cstr','str','seekMosh','auto','autoLen','gain','resid','range','block','rmix','rsize'];
 function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
 function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
 $('resetBtn').onclick=()=>{for(const id of FX)setVal(id,def($(id)))};
@@ -526,7 +532,7 @@ $('randBtn').onclick=()=>{
   const rng=(id,lo,hi)=>{const e=$(id),st=+e.step,a=lo??+e.min,b=hi??+e.max;setVal(id,+(Math.round((a+Math.random()*(b-a))/st)*st).toFixed(2))};
   const looks=[...$('color').options].map(o=>o.value);
   setVal('color',Math.random()<.25?'none':pick(looks.slice(1)));
-  rng('cstr',0.5,1);rng('autoLen',1,8);rng('gain',0.6,3);rng('resid',0,0.6);rng('range',2,8);
+  rng('cstr',0.5,1);rng('str',0.5,1);rng('autoLen',1,8);rng('gain',0.6,3);rng('resid',0,0.6);rng('range',2,8);
   setVal('block',pick(['8','16','16','32']));setVal('auto',true);
 };
 $('frzBtn').onclick=()=>setFreeze(!freeze);
