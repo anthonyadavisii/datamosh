@@ -2,6 +2,11 @@
 
 Times are US Central. Versions 1–11 were rebuilt from the original edits and checked: v4 matches a saved copy byte for byte, and v11 matches the version that was live.
 
+## v13 — 2026-12-20 12:25
+- Holding Bloom (B or the button) turns moshing on even if MOSH was off; letting go turns it back off. If MOSH was already on, Bloom leaves it on. Pressing M while holding Bloom takes over.
+- Keyframe (K or the button) still snaps to a clean frame, and now also unfreezes and starts playback if paused (resuming a paused recording).
+- Same change as v6.3 on the `claude/v6-keyboard` branch.
+
 ## v12 — 2026-12-20 11:55
 - Shortcut keys (M, B, K, F, R, Space, ← →) work wherever focus is. Before, a focused dropdown ignored them, and B or K jumped its selection.
 - Dropdowns let go of focus after a change. Space no longer also clicks a focused button. Bloom lets go if the window loses focus.
