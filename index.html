@@ -137,8 +137,8 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
   <div class="box">
     <h2>Glitch</h2>
     <label class="ctl">Auto-mosh strength <output id="strO">70%</output>
-      <input type="range" id="str" min="0.3" max="1" step="0.05" value="0.7">
-      <small>Lower lets the smear at cuts fade back to the clean picture. 100% never fades. MOSH and Keyframe hold without fading.</small></label>
+      <input type="range" id="str" min="0" max="1" step="0.05" value="0.7">
+      <small>Lower lets the smear at cuts fade back to the clean picture. 0% means no smear at all, 100% never fades. MOSH and Keyframe hold without fading.</small></label>
     <label class="chk"><input type="checkbox" id="fadeAll"> Fade manual mosh too</label>
     <label class="chk"><input type="checkbox" id="seekMosh"> Mosh when seeking</label>
     <label class="chk"><input type="checkbox" id="auto" checked> Auto-mosh at every cut</label>
@@ -289,7 +289,7 @@ function frame(){
   }
   const bw=W/S.block,bh=H/S.block;
   if(!(bloom&&vec&&vec.length===bw*bh*2))vec=match(aPrev,g,aw,bw,bh,S.range);
-  const B=S.block,gain=S.gain,r=S.resid,hl=(mosh&&!S.fadeAll)?0:1-(1-(1-S.str)**2*0.25)**Math.min(4,Math.max(.5,(performance.now()-lastFT)/33));lastFT=performance.now();
+  const B=S.block,gain=S.gain,r=S.resid,hl=(mosh&&!S.fadeAll)?0:1-(1-Math.min(1,0.25*(1-S.str)**2/(S.str+0.05)))**Math.min(4,Math.max(.5,(performance.now()-lastFT)/33));lastFT=performance.now();
   for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){
     const k=(by*bw+bx)*2,dx=Math.round(vec[k]*sc*gain),dy=Math.round(vec[k+1]*sc*gain);
     for(let y=0;y<B;y++){
