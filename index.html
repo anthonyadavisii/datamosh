@@ -61,8 +61,8 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
   </div>
   <div class="trans">
     <button id="moshBtn" aria-pressed="false">MOSH</button>
-    <button id="bloomBtn" aria-pressed="false" title="Hold to repeat the current motion">Bloom (hold)</button>
-    <button id="keyBtn" title="Insert a fresh keyframe">Keyframe</button>
+    <button id="bloomBtn" aria-pressed="false" title="Hold to repeat the current motion; turns mosh on while held (B)">Bloom (hold)</button>
+    <button id="keyBtn" title="Snap to a clean frame; also unfreezes and plays (K)">Keyframe</button>
     <button id="frzBtn" aria-pressed="false" title="Freeze the picture while recording keeps going">Freeze</button>
     <button id="playBtn">Pause</button>
     <button id="restartBtn">Restart</button>
@@ -474,8 +474,16 @@ function setFreeze(v){
   if(c.rev){if(v||!playing)stopRevAudio();else startRevAudio()}
   else if(v)vid.pause();else if(playing)tryPlay();
 }
-function setBloom(v){bloom=v;$('bloomBtn').setAttribute('aria-pressed',v)}
-$('moshBtn').onclick=()=>setMosh(!mosh);
+let bloomMosh=false;
+function setBloom(v){
+  if(v===bloom)return;
+  bloom=v;$('bloomBtn').setAttribute('aria-pressed',v);
+  if(v&&!mosh&&!(performance.now()<autoUntil)){bloomMosh=true;setMosh(true)}
+  else if(!v&&bloomMosh){bloomMosh=false;setMosh(false)}
+}
+function toggleMosh(){bloomMosh=false;setMosh(!mosh)}
+function keyframe(){refresh=true;dirty=true;if(freeze)setFreeze(false);if(!playing)setPlay(true)}
+$('moshBtn').onclick=toggleMosh;
 const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize'];
 function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
 function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
@@ -489,7 +497,7 @@ $('randBtn').onclick=()=>{
   setVal('block',pick(['8','16','16','32']));setVal('auto',true);
 };
 $('frzBtn').onclick=()=>setFreeze(!freeze);
-$('keyBtn').onclick=()=>{refresh=true;dirty=true};
+$('keyBtn').onclick=keyframe;
 $('playBtn').onclick=()=>setPlay(!playing);
 $('restartBtn').onclick=restart;
 const bb=$('bloomBtn');
@@ -502,7 +510,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();if(!KEYS.has(k))return;
   e.preventDefault();e.stopPropagation();
   if(e.repeat)return;
-  if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}else if(k==='f')setFreeze(!freeze)
+  if(k==='m')toggleMosh();else if(k==='b')setBloom(true);else if(k==='k')keyframe();else if(k==='f')setFreeze(!freeze)
   else if(k===' ')setPlay(!playing);else if(k==='r')$('randBtn').click();else if(k==='d')$('resetBtn').click();else if(k==='enter')$('recBtn').click();
 },true);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS.has(k))e.preventDefault();if(k==='b')setBloom(false)},true);
