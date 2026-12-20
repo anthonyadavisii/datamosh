@@ -2,7 +2,7 @@
 
 A browser datamoshing tool in a single HTML file. It fakes the classic codec glitch where keyframes are dropped and the motion of new footage drags the old picture along.
 
-This is the **`claude/v6-keyboard` branch**: version 6 with keyboard, Bloom and sound changes on top (currently **v6.5**). It does not include the seek bar or the mosh strength fade from the main line (v7 and later). See [Branches](#branches).
+This is the **`claude/v6-keyboard` branch**: version 6 with keyboard, Bloom and sound changes on top (currently **v6.6**). It does not include the seek bar or the mosh strength fade from the main line (v7 and later). See [Branches](#branches).
 
 ## Getting started
 
@@ -57,6 +57,15 @@ Black & white, high-contrast noir, inverted, cyberpunk, vaporwave, thermal, Matr
 | Block size | 8 px (fine) to 32 px (chunky) |
 | Output width | 640, 960 or 1280 |
 
+**Picture** (end of the Glitch panel), all at "no change" by default. They act on the final picture, before the color look, and don't change how moshing behaves:
+
+| Setting | Range |
+|---|---|
+| Brightness | −100% to +100% |
+| Contrast | −100% to +100% |
+| Exposure | −2 to +2 EV; each step of 1 doubles or halves the light |
+| Saturation | 0% (black and white) to 200% (extra vivid) |
+
 ### Sound
 Sound starts after you press Play or Record, and everything here is included in recordings. All effects are at 0 by default.
 
@@ -79,7 +88,7 @@ Sound effects that follow the picture controls, all off by default. They never c
 | Freeze drone | While frozen, a tiny slice of sound loops into a steady hum instead of silence |
 | Tape stop | On pause or freeze, the sound winds down like a tape losing power |
 
-Reset settings (D) covers all of these. Randomize (R) leaves sound alone.
+Reset settings (D) covers all of these and the Picture controls. Randomize (R) leaves sound and Picture alone.
 
 ## Recording
 
@@ -89,6 +98,7 @@ Recordings save as MP4 or WebM, depending on the browser, at 30 fps with the cli
 
 | Version | Commit | Change |
 |---|---|---|
+| v6.6 | [b716b81](https://github.com/anthonyadavisii/datamosh/commit/b716b81) | Brightness, contrast, exposure and saturation |
 | v6.5 | [6a36e0c](https://github.com/anthonyadavisii/datamosh/commit/6a36e0c) | Sound effects and Sound links |
 | v6.4 | [26bd4c5](https://github.com/anthonyadavisii/datamosh/commit/26bd4c5) | Bloom turns mosh on and keeps it on |
 | v6.3 | [53e78c2](https://github.com/anthonyadavisii/datamosh/commit/53e78c2) | Bloom turns mosh on while held; Keyframe also unfreezes and plays |
