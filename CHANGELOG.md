@@ -2,6 +2,11 @@
 
 Times are US Central. Versions 1–11 were rebuilt from the original edits and checked: v4 matches a saved copy byte for byte, and v11 matches the version that was live.
 
+## v16 — 2026-12-20 15:35
+- New **Picture** controls in the Glitch panel: **Brightness**, **Contrast**, **Exposure** (in EV) and **Saturation**, all at "no change" by default.
+- They act on the final picture, before the color look, and don't change how moshing behaves. Reset settings covers them; Randomize leaves them alone.
+- Same change as v6.6 on the `claude/v6-keyboard` branch.
+
 ## v15 — 2026-12-20 13:45
 - New sound effects, all at 0 by default: **Echo** (mix, time, feedback), **Filter** (muffled ↔ thin), **Distortion**, **Bitcrusher**, **Noise** (hiss and crackle).
 - New **Sound links** panel, all off by default. They never change what MOSH, Bloom, Freeze or pause do:
