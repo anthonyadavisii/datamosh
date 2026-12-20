@@ -42,6 +42,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 32px;display:grid;grid-templa
 .trans{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 #moshBtn{background:var(--acc);border-color:var(--acc);color:#fff;font:700 18px "Chakra Petch";padding:0 26px;min-height:52px}
 #moshBtn[aria-pressed=true]{background:#fff;color:var(--acc)}
+#frzBtn[aria-pressed=true]{background:#7fd6ff;color:#1d0f22;border-color:#7fd6ff}
 #bloomBtn[aria-pressed=true]{background:var(--sup);color:#1d0f22}
 #recBtn.on{background:#d11;border-color:#d11;color:#fff}
 .time{margin-left:auto;color:var(--dim);font-size:14px}
@@ -62,12 +63,13 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <button id="moshBtn" aria-pressed="false">MOSH</button>
     <button id="bloomBtn" aria-pressed="false" title="Hold to repeat the current motion">Bloom (hold)</button>
     <button id="keyBtn" title="Insert a fresh keyframe">Keyframe</button>
+    <button id="frzBtn" aria-pressed="false" title="Freeze the picture while recording keeps going">Freeze</button>
     <button id="playBtn">Pause</button>
     <button id="restartBtn">Restart</button>
     <button id="recBtn">Record</button>
     <span class="time" id="time"></span>
   </div>
-  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
+  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
 
   <style>
   .result{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
@@ -163,7 +165,7 @@ let mosh=false,bloom=false,refresh=false,buf=null,nb=null,prevSrc=null,aPrev=nul
 let demoT=0,lastNow=performance.now(),lastScene=0,img=null;
 let rec=null,chunks=[],recExt='webm',resBlob=null,dl=null;
 let audioCtx=null,adest=null,fxIn=null,dryG=null,wetG=null,conv=null,revSrc=null,irTimer=0;
-let revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
+let freeze=false,revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
 const S={};
 const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s'};
 function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
@@ -295,19 +297,19 @@ function tick(now){
     const c=clips[ci];
     if(c&&c.rev){
       if(c.frames&&!waiting){
-        if(playing){revT+=dt;if(revT>=c.dur){revT=c.dur;clipEnded();return}}
+        if(playing&&!freeze){revT+=dt;if(revT>=c.dur){revT=c.dur;clipEnded();return}}
         const n=c.frames.length,idx=Math.max(0,Math.min(n-1,n-1-Math.floor(revT*c.fps)));
         if(!revBusy){
-          if(idx===revIdx&&revBm){if(dirty){dirty=false;frame()}}
+          if(idx===revIdx&&revBm){if(dirty||(freeze&&playing)){dirty=false;frame()}}
           else{revBusy=true;const cc=c;createImageBitmap(c.frames[idx]).then(bm=>{revBusy=false;if(clips[ci]!==cc){bm.close?.();return}revBm?.close?.();revBm=bm;revIdx=idx;dirty=false;frame()}).catch(()=>{revBusy=false})}
         }
       }
       $('time').textContent=`Clip ${ci+1}/${clips.length} · reversed · `+(c.frames?revT.toFixed(1)+' s':'preparing…');
     }else if(c){
-      if(vid.readyState>=2&&vid.videoWidth&&(vid.currentTime!==lastT||dirty)){lastT=vid.currentTime;dirty=false;frame()}
+      if(vid.readyState>=2&&vid.videoWidth&&(vid.currentTime!==lastT||dirty||(freeze&&playing))){lastT=vid.currentTime;dirty=false;frame()}
       $('time').textContent=`Clip ${ci+1}/${clips.length} · ${vid.currentTime.toFixed(1)} s`;
     }else{
-      if(playing){demoT+=dt;frame()}else if(dirty){dirty=false;frame()}
+      if(playing){if(!freeze)demoT+=dt;frame()}else if(dirty){dirty=false;frame()}
       $('time').textContent=`Demo · ${demoT.toFixed(1)} s`;
     }
   }catch(e){console.error(e)}
@@ -386,7 +388,7 @@ async function load(i,autoplay){
       if(!c.rev){load(i,autoplay);return}
     }
     if(!buf)resize();
-    if(playing)startRevAudio();
+    if(playing&&!freeze)startRevAudio();
     return;
   }
   vid.src=c.url;
@@ -394,7 +396,7 @@ async function load(i,autoplay){
     if(!vid.videoWidth){say('This browser can\u2019t show the picture in \u201c'+c.name+'\u201d. Try exporting it as an H.264 MP4.','err');return}
     if($('note').dataset.k==='err')say('');
     c.w=vid.videoWidth;c.h=vid.videoHeight;
-    if(i===0&&!buf)resize();if(autoplay||playing)tryPlay();
+    if(i===0&&!buf)resize();if((autoplay||playing)&&!freeze)tryPlay();
   };
 }
 function clipEnded(){
@@ -455,16 +457,23 @@ function setPlay(p){
   playLabel();
   if(!clips.length)return;
   wake();const c=clips[ci];
-  if(c.rev){vid.pause();if(p)startRevAudio();else stopRevAudio()}
-  else{if(p)tryPlay();else vid.pause()}
+  if(c.rev){vid.pause();if(p&&!freeze)startRevAudio();else stopRevAudio()}
+  else{if(p&&!freeze)tryPlay();else vid.pause()}
 }
 function restart(){
-  buf=null;autoUntil=0;demoT=0;lastScene=0;playing=true;$('playBtn').textContent='Pause';
+  setFreeze(false);buf=null;autoUntil=0;demoT=0;lastScene=0;playing=true;$('playBtn').textContent='Pause';
   if(clips.length){wake();load(0,true)}
 }
 function setMosh(v){mosh=v;$('moshBtn').setAttribute('aria-pressed',v);$('moshBtn').textContent=v?'MOSHING':'MOSH';if(!v)autoUntil=0}
+function setFreeze(v){
+  freeze=v;$('frzBtn').setAttribute('aria-pressed',v);$('frzBtn').textContent=v?'Frozen':'Freeze';
+  const c=clips[ci];if(!c)return;
+  if(c.rev){if(v||!playing)stopRevAudio();else startRevAudio()}
+  else if(v)vid.pause();else if(playing)tryPlay();
+}
 function setBloom(v){bloom=v;$('bloomBtn').setAttribute('aria-pressed',v)}
 $('moshBtn').onclick=()=>setMosh(!mosh);
+$('frzBtn').onclick=()=>setFreeze(!freeze);
 $('keyBtn').onclick=()=>{refresh=true;dirty=true};
 $('playBtn').onclick=()=>setPlay(!playing);
 $('restartBtn').onclick=restart;
@@ -476,7 +485,7 @@ addEventListener('keydown',e=>{
   if(e.target.closest('select'))return;
   if(e.repeat&&e.key!=='b')return;
   const k=e.key.toLowerCase();
-  if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}
+  if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}else if(k==='f')setFreeze(!freeze)
   else if(k===' '){e.preventDefault();setPlay(!playing)}else if(k==='r')$('recBtn').click();
 });
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='b')setBloom(false)});
