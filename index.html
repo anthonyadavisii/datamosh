@@ -178,10 +178,13 @@ document.querySelectorAll('aside input,aside select').forEach(e=>{if(e.type==='f
   if(e.id==='rsize'){clearTimeout(irTimer);irTimer=setTimeout(buildIR,150)}
   dirty=true})});
 
-function resize(){
+function dims(){
   let ar=16/9;const c=clips[ci];
   if(c&&c.w)ar=c.w/c.h;else if(c&&vid.videoWidth)ar=vid.videoWidth/vid.videoHeight;
-  const w=Math.round(S.res/32)*32,h=Math.max(32,Math.round(S.res/ar/32)*32);
+  const r=Math.round(S.res/32)*32,o=Math.max(32,Math.round(S.res*Math.min(ar,1/ar)/32)*32);return ar>=1?[r,o]:[o,r];
+}
+function resize(){
+  const [w,h]=dims();
   if(w!==W||h!==H||!img){W=w;H=h;out.width=work.width=W;out.height=work.height=H;img=octx.createImageData(W,H)}
   buf=null;aPrev=null;dirty=true;
 }
@@ -390,7 +393,7 @@ async function load(i,autoplay){
       if(clips[ci]!==c)return;
       if(!c.rev){load(i,autoplay);return}
     }
-    if(!buf)resize();
+    if(!buf||(i===0&&!rec&&dims().join()!==W+','+H))resize();
     if(playing&&!freeze)startRevAudio();
     return;
   }
@@ -399,7 +402,8 @@ async function load(i,autoplay){
     if(!vid.videoWidth){say('This browser can\u2019t show the picture in \u201c'+c.name+'\u201d. Try exporting it as an H.264 MP4.','err');return}
     if($('note').dataset.k==='err')say('');
     c.w=vid.videoWidth;c.h=vid.videoHeight;
-    if(i===0&&!buf)resize();if((autoplay||playing)&&!freeze)tryPlay();
+    if(i===0&&!rec){const [w,h]=dims();if(w!==W||h!==H||!buf)resize()}
+    if((autoplay||playing)&&!freeze)tryPlay();
   };
 }
 function clipEnded(){
@@ -464,7 +468,7 @@ function setPlay(p){
   else{if(p&&!freeze)tryPlay();else vid.pause()}
 }
 function restart(){
-  setFreeze(false);buf=null;autoUntil=0;demoT=0;lastScene=0;playing=true;$('playBtn').textContent='Pause';
+  setFreeze(false);if(!mosh)buf=null;autoUntil=0;demoT=0;lastScene=0;playing=true;$('playBtn').textContent='Pause';
   if(clips.length){wake();load(0,true)}
 }
 function setMosh(v){mosh=v;$('moshBtn').setAttribute('aria-pressed',v);$('moshBtn').textContent=v?'MOSHING':'MOSH';if(!v)autoUntil=0}
