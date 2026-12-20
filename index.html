@@ -39,6 +39,10 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 32px;display:grid;grid-templa
 .rec.on{display:block}
 .rec.pa{background:#000c;color:#fff}
 .note{position:absolute;bottom:10px;left:10px;right:10px;font-size:13px;color:#fff;background:#0008;padding:4px 10px;border-radius:6px;width:fit-content}
+.seek{display:flex;align-items:center;gap:12px;margin-top:10px}
+.seek input{flex:1;height:32px;accent-color:var(--acc);cursor:pointer}
+.seek span{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seek.off{opacity:.4;pointer-events:none}
 .trans{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 #moshBtn{background:var(--acc);border-color:var(--acc);color:#fff;font:700 18px "Chakra Petch";padding:0 26px;min-height:52px}
 #moshBtn[aria-pressed=true]{background:#fff;color:var(--acc)}
@@ -59,6 +63,10 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <span class="note" id="note" data-k="demo">Demo footage. Add your own clips on the right, or drop them here.</span>
     <video id="vid" playsinline muted preload="auto"></video>
   </div>
+  <div class="seek" id="seekRow">
+    <input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek">
+    <span id="seekT">0:00.0 / 0:00.0</span>
+  </div>
   <div class="trans">
     <button id="moshBtn" aria-pressed="false">MOSH</button>
     <button id="bloomBtn" aria-pressed="false" title="Hold to repeat the current motion">Bloom (hold)</button>
@@ -69,7 +77,7 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <button id="recBtn">Record</button>
     <span class="time" id="time"></span>
   </div>
-  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
+  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>←</kbd><kbd>→</kbd> skip 2 s · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
 
   <style>
   .result{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
@@ -318,6 +326,7 @@ function tick(now){
       if(playing){if(!freeze)demoT+=dt;frame()}else if(dirty){dirty=false;frame()}
       $('time').textContent=`Demo · ${demoT.toFixed(1)} s`;
     }
+  seekUI();
   }catch(e){console.error(e)}
 }
 requestAnimationFrame(tick);
@@ -348,8 +357,35 @@ function removeClip(i){
 }
 function addFiles(files){
   const first=!clips.length;
-  for(const f of files)if(f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name))clips.push({name:f.name,url:URL.createObjectURL(f),file:f});
+  for(const f of files)if(f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)){const c={name:f.name,url:URL.createObjectURL(f),file:f};clips.push(c);probe(c)}
   renderClips();if(first&&clips.length){autoUntil=0;buf=null;load(0,false)}
+}
+function probe(c){const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>{if(!c.vdur)c.vdur=v.duration;v.removeAttribute('src');v.load()};v.src=c.url}
+function len(c){return c.rev&&c.frames?c.dur:(c.vdur||0)}
+function total(){return clips.reduce((a,c)=>a+len(c),0)}
+function startOf(i){let t=0;for(let k=0;k<i;k++)t+=len(clips[k]);return t}
+function pos(){const c=clips[ci];if(!c)return 0;return startOf(ci)+(c.rev?revT:vid.currentTime||0)}
+function seekTo(g){
+  if(!clips.length)return;const T=total();g=Math.max(0,Math.min(g,T-0.05));
+  let i=0,st=0;while(i<clips.length-1&&g>=st+len(clips[i])){st+=len(clips[i]);i++}
+  const local=g-st,c=clips[i];
+  if(i!==ci||(c.rev&&!c.frames)){load(i,playing,local);return}
+  if(c.rev){revT=Math.min(local,c.dur);revIdx=-1;if(playing&&!freeze)startRevAudio()}
+  else{vid.currentTime=local;lastT=-1}
+  dirty=true;
+}
+const mt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
+let seeking=false;
+const sk=$('seek');
+sk.addEventListener('pointerdown',()=>seeking=true);
+for(const ev of['pointerup','pointercancel','change'])sk.addEventListener(ev,()=>seeking=false);
+sk.addEventListener('input',()=>{seekTo(sk.value/1000*total())});
+function seekUI(){
+  const on=clips.length>0;$('seekRow').classList.toggle('off',!on);
+  if(!on){$('seekT').textContent='Demo';return}
+  const T=total(),p=pos();
+  if(!seeking&&T>0)sk.value=Math.round(p/T*1000);
+  $('seekT').textContent=mt(p)+' / '+mt(T);
 }
 function toggleRev(i){
   const c=clips[i];c.rev=!c.rev;renderClips();
@@ -381,7 +417,7 @@ function prepare(c){
   }).catch(()=>{c.prep=null;c.rev=false;renderClips();say('Couldn\u2019t reverse \u201c'+c.name+'\u201d. Try exporting it as an H.264 MP4.','err')});
   return c.prep;
 }
-async function load(i,autoplay){
+async function load(i,autoplay,at=0){
   stopRevAudio();ci=i;const c=clips[i];
   lastT=-1;dirty=true;revIdx=-1;revBm=null;revT=0;renderClips();
   if(c.rev){
@@ -394,6 +430,7 @@ async function load(i,autoplay){
       if(!c.rev){load(i,autoplay);return}
     }
     if(!buf||(i===0&&!rec&&dims().join()!==W+','+H))resize();
+    revT=Math.min(at,c.dur);
     if(playing&&!freeze)startRevAudio();
     return;
   }
@@ -401,7 +438,7 @@ async function load(i,autoplay){
   vid.onloadedmetadata=()=>{
     if(!vid.videoWidth){say('This browser can\u2019t show the picture in \u201c'+c.name+'\u201d. Try exporting it as an H.264 MP4.','err');return}
     if($('note').dataset.k==='err')say('');
-    c.w=vid.videoWidth;c.h=vid.videoHeight;
+    c.w=vid.videoWidth;c.h=vid.videoHeight;c.vdur=vid.duration;if(at>0)vid.currentTime=Math.min(at,vid.duration-0.05);
     if(i===0&&!rec){const [w,h]=dims();if(w!==W||h!==H||!buf)resize()}
     if((autoplay||playing)&&!freeze)tryPlay();
   };
@@ -502,9 +539,10 @@ for(const ev of['pointerup','pointerleave','pointercancel'])bb.addEventListener(
 addEventListener('keydown',e=>{
   if(e.target.closest('input,select,button')&&e.key===' ')return;
   if(e.target.closest('select'))return;
-  if(e.repeat&&e.key!=='b')return;
+  if(e.repeat&&e.key!=='b'&&!e.key.startsWith('Arrow'))return;
   const k=e.key.toLowerCase();
   if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}else if(k==='f')setFreeze(!freeze)
+  else if((k==='arrowleft'||k==='arrowright')&&!e.target.closest('input')){e.preventDefault();seekTo(pos()+(k==='arrowleft'?-2:2))}
   else if(k===' '){e.preventDefault();setPlay(!playing)}else if(k==='r')$('recBtn').click();
 });
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='b')setBloom(false)});
