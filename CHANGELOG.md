@@ -2,6 +2,16 @@
 
 Times are US Central. Versions 1–11 were rebuilt from the original edits and checked: v4 matches a saved copy byte for byte, and v11 matches the version that was live.
 
+## v15 — 2026-12-20 13:45
+- New sound effects, all at 0 by default: **Echo** (mix, time, feedback), **Filter** (muffled ↔ thin), **Distortion**, **Bitcrusher**, **Noise** (hiss and crackle).
+- New **Sound links** panel, all off by default. They never change what MOSH, Bloom, Freeze or pause do:
+  - **Bloom stutter**: while Bloom is held, the sound repeats its last slice (adjustable length).
+  - **Mosh crunch**: while moshing, the sound gets crunchy (adjustable amount).
+  - **Freeze drone**: while frozen, a tiny slice of sound loops into a steady hum instead of silence.
+  - **Tape stop**: on pause or freeze, the sound winds down like a tape losing power.
+- Reset settings covers the new controls; Randomize leaves sound alone.
+- Same change as v6.5 on the `claude/v6-keyboard` branch.
+
 ## v14 — 2026-12-20 12:30
 - Pressing Bloom (B or the button) turns MOSH on and keeps it on after you let go, so Bloom can restart a mosh. Holding still repeats the current motion; M turns mosh off.
 - Same change as v6.4 on the `claude/v6-keyboard` branch.
