@@ -107,6 +107,7 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
 .add input{position:absolute;opacity:0;width:1px;height:1px}
 .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #randBtn{background:var(--sup);border-color:var(--sup);color:#1d0f22}
+.box h3.sub{font:600 15px "IBM Plex Sans",sans-serif;color:var(--sup);margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .empty{color:var(--dim);font-size:14px;margin:0 0 10px}
 </style>
 <aside>
@@ -144,6 +145,17 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
       <select id="block"><option value="8">8 px (fine)</option><option value="16" selected>16 px</option><option value="32">32 px (chunky)</option></select></label>
     <label class="ctl">Output width
       <select id="res"><option value="640">640</option><option value="960" selected>960</option><option value="1280">1280</option></select></label>
+    <h3 class="sub">Picture</h3>
+    <label class="ctl">Brightness <output id="briO">0%</output>
+      <input type="range" id="bri" min="-1" max="1" step="0.05" value="0"></label>
+    <label class="ctl">Contrast <output id="conO">0%</output>
+      <input type="range" id="con" min="-1" max="1" step="0.05" value="0"></label>
+    <label class="ctl">Exposure <output id="expO">0.0 EV</output>
+      <input type="range" id="exp" min="-2" max="2" step="0.1" value="0">
+      <small>Like opening or closing a camera's aperture. Each step of 1 doubles or halves the light.</small></label>
+    <label class="ctl">Saturation <output id="satO">100%</output>
+      <input type="range" id="sat" min="0" max="2" step="0.05" value="1">
+      <small>0% is black and white, 200% is extra vivid. Applied before the color look.</small></label>
   </div>
   <div class="box">
     <h2>Sound</h2>
@@ -204,8 +216,8 @@ let rec=null,chunks=[],recExt='webm',resBlob=null,dl=null;
 let audioCtx=null,adest=null,fxIn=null,dryG=null,wetG=null,conv=null,revSrc=null,irTimer=0;
 let freeze=false,revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
 const S={};
-const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s',emix:v=>Math.round(v*100)+'%',etime:v=>(+v).toFixed(2)+' s',efb:v=>Math.round(v*100)+'%',filt:v=>+v<0?'Muffled '+Math.round(-v*100)+'%':+v>0?'Thin '+Math.round(v*100)+'%':'Off',dist:v=>Math.round(v*100)+'%',crush:v=>Math.round(v*100)+'%',noise:v=>Math.round(v*100)+'%',stlen:v=>v+' ms',crunch:v=>Math.round(v*100)+'%'};
-function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','stlen','crunch'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k of['lStutter','lCrunch','lDrone','lTape'])S[k]=$(k).checked;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
+const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s',emix:v=>Math.round(v*100)+'%',etime:v=>(+v).toFixed(2)+' s',efb:v=>Math.round(v*100)+'%',filt:v=>+v<0?'Muffled '+Math.round(-v*100)+'%':+v>0?'Thin '+Math.round(v*100)+'%':'Off',dist:v=>Math.round(v*100)+'%',crush:v=>Math.round(v*100)+'%',noise:v=>Math.round(v*100)+'%',stlen:v=>v+' ms',crunch:v=>Math.round(v*100)+'%',bri:v=>(+v>0?'+':'')+Math.round(v*100)+'%',con:v=>(+v>0?'+':'')+Math.round(v*100)+'%',exp:v=>(+v>0?'+':'')+(+v).toFixed(1)+' EV',sat:v=>Math.round(v*100)+'%'};
+function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','stlen','crunch'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k of['bri','con','exp','sat'])S[k]=+$(k).value;for(const k of['lStutter','lCrunch','lDrone','lTape'])S[k]=$(k).checked;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
 readS();
 document.querySelectorAll('aside input,aside select').forEach(e=>{if(e.type==='file')return;e.addEventListener('input',()=>{
   readS();if(e.id==='res'||e.id==='block')resize();applyFx();
@@ -256,7 +268,21 @@ const LUT={
   matrix:lut([[0,[0,0,0]],[.6,[0,180,60]],[1,[210,255,210]]]),
   sepia:lut([[0,[20,12,5]],[.5,[150,108,68]],[1,[255,240,210]]])
 };
+let adjKey='',adjL=null,adjBuf=null;
+function adjust(src){
+  const key=S.bri+','+S.con+','+S.exp;
+  if(key!==adjKey){adjKey=key;adjL=new Uint8ClampedArray(256);const e=Math.pow(2,S.exp),c=S.con>=0?1+S.con*2:1+S.con;
+    for(let v=0;v<256;v++)adjL[v]=((v*e/255-0.5)*c+0.5+S.bri*0.5)*255}
+  const n=src.length,A=adjL,sat=S.sat;if(!adjBuf||adjBuf.length!==n)adjBuf=new Uint8ClampedArray(n);
+  for(let i=0;i<n;i+=4){
+    let r=A[src[i]],g=A[src[i+1]],b=A[src[i+2]];
+    if(sat!==1){const y=0.299*r+0.587*g+0.114*b;r=y+(r-y)*sat;g=y+(g-y)*sat;b=y+(b-y)*sat}
+    adjBuf[i]=r;adjBuf[i+1]=g;adjBuf[i+2]=b;adjBuf[i+3]=255;
+  }
+  return adjBuf;
+}
 function show(src){
+  if(S.bri!==0||S.con!==0||S.exp!==0||S.sat!==1)src=adjust(src);
   const d=img.data,m=S.color,k=S.cstr;
   if(m==='none'||k<=0)d.set(src);
   else{
@@ -569,7 +595,7 @@ function setBloom(v){
 function toggleMosh(){setMosh(!mosh)}
 function keyframe(){refresh=true;dirty=true;if(freeze)setFreeze(false);if(!playing)setPlay(true)}
 $('moshBtn').onclick=toggleMosh;
-const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','lStutter','stlen','lCrunch','crunch','lDrone','lTape'];
+const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','lStutter','stlen','lCrunch','crunch','lDrone','lTape','bri','con','exp','sat'];
 function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
 function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
 $('resetBtn').onclick=()=>{for(const id of FX)setVal(id,def($(id)))};
