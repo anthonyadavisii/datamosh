@@ -105,6 +105,8 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
 #clipList li button{min-height:36px;min-width:36px;padding:0 8px;font-size:14px}
 .add{display:block;text-align:center;border:1px dashed var(--sup);border-radius:10px;padding:12px;cursor:pointer;color:var(--sup);font-weight:600}
 .add input{position:absolute;opacity:0;width:1px;height:1px}
+.fxrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#randBtn{background:var(--sup);border-color:var(--sup);color:#1d0f22}
 .empty{color:var(--dim);font-size:14px;margin:0 0 10px}
 </style>
 <aside>
@@ -116,6 +118,7 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
     <label class="chk" style="margin:0 0 12px"><input type="checkbox" id="loop"> Loop clips (record until you press Stop)</label>
     <label class="add">+ Add video clips<input type="file" id="fileIn" accept="video/*" multiple></label>
   </div>
+  <div class="fxrow"><button id="resetBtn" title="Put color, glitch and sound settings back to their defaults">Reset settings</button><button id="randBtn" title="Pick random color and glitch settings">Randomize</button></div>
   <div class="box">
     <h2>Color</h2>
     <label class="ctl">Look
@@ -473,6 +476,18 @@ function setFreeze(v){
 }
 function setBloom(v){bloom=v;$('bloomBtn').setAttribute('aria-pressed',v)}
 $('moshBtn').onclick=()=>setMosh(!mosh);
+const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize'];
+function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
+function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
+$('resetBtn').onclick=()=>{for(const id of FX)setVal(id,def($(id)))};
+$('randBtn').onclick=()=>{
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const rng=(id,lo,hi)=>{const e=$(id),st=+e.step,a=lo??+e.min,b=hi??+e.max;setVal(id,+(Math.round((a+Math.random()*(b-a))/st)*st).toFixed(2))};
+  const looks=[...$('color').options].map(o=>o.value);
+  setVal('color',Math.random()<.25?'none':pick(looks.slice(1)));
+  rng('cstr',0.5,1);rng('autoLen',1,8);rng('gain',0.6,3);rng('resid',0,0.6);rng('range',2,8);
+  setVal('block',pick(['8','16','16','32']));setVal('auto',true);
+};
 $('frzBtn').onclick=()=>setFreeze(!freeze);
 $('keyBtn').onclick=()=>{refresh=true;dirty=true};
 $('playBtn').onclick=()=>setPlay(!playing);
