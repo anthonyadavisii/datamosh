@@ -37,6 +37,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 32px;display:grid;grid-templa
 .badge.on{background:var(--acc);color:#fff}
 .rec{position:absolute;top:10px;right:10px;font:700 14px "Chakra Petch";padding:4px 10px;border-radius:6px;background:#d11;color:#fff;display:none}
 .rec.on{display:block}
+.rec.pa{background:#000c;color:#fff}
 .note{position:absolute;bottom:10px;left:10px;right:10px;font-size:13px;color:#fff;background:#0008;padding:4px 10px;border-radius:6px;width:fit-content}
 .trans{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 #moshBtn{background:var(--acc);border-color:var(--acc);color:#fff;font:700 18px "Chakra Petch";padding:0 26px;min-height:52px}
@@ -66,7 +67,7 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <button id="recBtn">Record</button>
     <span class="time" id="time"></span>
   </div>
-  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>Space</kbd> play/pause · <kbd>R</kbd> record</p>
+  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
 
   <style>
   .result{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
@@ -444,8 +445,14 @@ function tryPlay(){
   });
 }
 function wake(){vid.muted=false;ensureAudio();audioCtx?.resume?.()}
+function playLabel(){
+  $('playBtn').textContent=rec?(playing?'Pause rec':'Resume rec'):(playing?'Pause':'Play');
+  const pa=rec&&rec.state==='paused';$('recBadge').textContent=pa?'❚❚ REC PAUSED':'● REC';$('recBadge').classList.toggle('pa',!!pa);
+}
 function setPlay(p){
-  playing=p;$('playBtn').textContent=p?'Pause':'Play';
+  playing=p;
+  if(rec){try{if(p&&rec.state==='paused')rec.resume();else if(!p&&rec.state==='recording')rec.pause()}catch(e){}}
+  playLabel();
   if(!clips.length)return;
   wake();const c=clips[ci];
   if(c.rev){vid.pause();if(p)startRevAudio();else stopRevAudio()}
@@ -488,17 +495,18 @@ function startRec(){
   const [mime,ext]=pickMime();recExt=ext;chunks=[];
   rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:12e6}:{});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{
-    resBlob=new Blob(chunks,{type:rec.mimeType||'video/'+recExt});rec=null;
+  const r=rec;
+  r.onstop=()=>{
+    resBlob=new Blob(chunks,{type:r.mimeType||'video/'+recExt});
     const rv=$('resVid');if(rv.src)URL.revokeObjectURL(rv.src);rv.src=URL.createObjectURL(resBlob);
     $('result').classList.add('show');$('saveMsg').textContent=dl?'':'Saving isn\u2019t available in this view.';
     $('saveBtn').style.display=dl?'':'none';
     $('result').scrollIntoView({behavior:'smooth',block:'nearest'});
   };
   rec.start(250);
-  $('recBtn').classList.add('on');$('recBtn').textContent='Stop';$('recBadge').classList.add('on');
+  $('recBtn').classList.add('on');$('recBtn').textContent='Stop';$('recBadge').classList.add('on');playLabel();
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();$('recBtn').classList.remove('on');$('recBtn').textContent='Record';$('recBadge').classList.remove('on')}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();$('recBtn').classList.remove('on');$('recBtn').textContent='Record';$('recBadge').classList.remove('on');rec=null;playLabel()}
 $('recBtn').onclick=()=>rec?stopRec():startRec();
 $('saveBtn').onclick=async()=>{
   if(!dl||!resBlob)return;
