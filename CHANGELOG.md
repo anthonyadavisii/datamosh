@@ -2,6 +2,12 @@
 
 Times are US Central. Versions 1–11 were rebuilt from the original edits and checked: v4 matches a saved copy byte for byte, and v11 matches the version that was live.
 
+## v12 — 2026-12-20 11:55
+- Shortcut keys (M, B, K, F, R, Space, ← →) work wherever focus is. Before, a focused dropdown ignored them, and B or K jumped its selection.
+- Dropdowns let go of focus after a change. Space no longer also clicks a focused button. Bloom lets go if the window loses focus.
+- Arrow keys still move a slider when that slider has focus.
+- Same fix as v6.1 on the `claude/v6-keyboard` branch, ported to the main line.
+
 ## v11 — 2026-12-20 01:03
 - Auto-mosh strength can go down to 0% (no smear at cuts). Low values give a quick flicker.
 

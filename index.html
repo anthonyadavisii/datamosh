@@ -77,7 +77,7 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <button id="recBtn">Record</button>
     <span class="time" id="time"></span>
   </div>
-  <p class="keys"><kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>←</kbd><kbd>→</kbd> skip 2 s · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
+  <p class="keys">Click the tool once so the keys reach it. <kbd>M</kbd> mosh on/off · hold <kbd>B</kbd> bloom · <kbd>K</kbd> keyframe · <kbd>F</kbd> freeze · <kbd>←</kbd><kbd>→</kbd> skip 2 s · <kbd>Space</kbd> play/pause (pauses and resumes the recording too) · <kbd>R</kbd> record</p>
 
   <style>
   .result{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
@@ -543,16 +543,24 @@ $('restartBtn').onclick=restart;
 const bb=$('bloomBtn');
 bb.addEventListener('pointerdown',e=>{e.preventDefault();setBloom(true)});
 for(const ev of['pointerup','pointerleave','pointercancel'])bb.addEventListener(ev,()=>setBloom(false));
+/* shortcuts work wherever focus is; they never reach dropdowns or re-click buttons */
+const KEYS=new Set(['m','b','k','f','r',' ']);
 addEventListener('keydown',e=>{
-  if(e.target.closest('input,select,button')&&e.key===' ')return;
-  if(e.target.closest('select'))return;
-  if(e.repeat&&e.key!=='b'&&!e.key.startsWith('Arrow'))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
+  if(k==='arrowleft'||k==='arrowright'){
+    if(e.target.closest('input[type=range]'))return;
+    e.preventDefault();seekTo(pos()+(k==='arrowleft'?-2:2));return;
+  }
+  if(!KEYS.has(k))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.repeat)return;
   if(k==='m')setMosh(!mosh);else if(k==='b')setBloom(true);else if(k==='k'){refresh=true;dirty=true}else if(k==='f')setFreeze(!freeze)
-  else if((k==='arrowleft'||k==='arrowright')&&!e.target.closest('input')){e.preventDefault();seekTo(pos()+(k==='arrowleft'?-2:2))}
-  else if(k===' '){e.preventDefault();setPlay(!playing)}else if(k==='r')$('recBtn').click();
-});
-addEventListener('keyup',e=>{if(e.key.toLowerCase()==='b')setBloom(false)});
+  else if(k===' ')setPlay(!playing);else if(k==='r')$('recBtn').click();
+},true);
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS.has(k))e.preventDefault();if(k==='b')setBloom(false)},true);
+addEventListener('blur',()=>setBloom(false));
+document.querySelectorAll('select').forEach(e=>e.addEventListener('change',()=>e.blur()));
 
 /* recording */
 function pickMime(){
