@@ -151,7 +151,41 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
       <input type="range" id="rmix" min="0" max="1" step="0.05" value="0"></label>
     <label class="ctl">Room size <output id="rsizeO">2.5 s</output>
       <input type="range" id="rsize" min="0.5" max="8" step="0.5" value="2.5">
-      <small>How long the echo rings out. Sound starts after you press Play or Record.</small></label>
+      <small>How long the reverb rings out. Sound starts after you press Play or Record.</small></label>
+    <label class="ctl">Echo <output id="emixO">0%</output>
+      <input type="range" id="emix" min="0" max="1" step="0.05" value="0"></label>
+    <label class="ctl">Echo time <output id="etimeO">0.35 s</output>
+      <input type="range" id="etime" min="0.05" max="1.5" step="0.05" value="0.35"></label>
+    <label class="ctl">Echo feedback <output id="efbO">40%</output>
+      <input type="range" id="efb" min="0" max="0.95" step="0.05" value="0.4">
+      <small>How many times each echo repeats. Near the top, the echoes keep building.</small></label>
+    <label class="ctl">Filter <output id="filtO">Off</output>
+      <input type="range" id="filt" min="-1" max="1" step="0.05" value="0">
+      <small>Left muffles the sound, right thins it out.</small></label>
+    <label class="ctl">Distortion <output id="distO">0%</output>
+      <input type="range" id="dist" min="0" max="1" step="0.05" value="0"></label>
+    <label class="ctl">Bitcrusher <output id="crushO">0%</output>
+      <input type="range" id="crush" min="0" max="1" step="0.05" value="0">
+      <small>Lo-fi digital grit.</small></label>
+    <label class="ctl">Noise <output id="noiseO">0%</output>
+      <input type="range" id="noise" min="0" max="1" step="0.05" value="0">
+      <small>Hiss and crackle.</small></label>
+  </div>
+  <div class="box">
+    <h2>Sound links</h2>
+    <p class="empty">Sound effects that follow the picture controls. They don't change what MOSH, Bloom, Freeze or pause do.</p>
+    <label class="chk"><input type="checkbox" id="lStutter"> Bloom stutter</label>
+    <label class="ctl">Stutter length <output id="stlenO">120 ms</output>
+      <input type="range" id="stlen" min="30" max="400" step="10" value="120">
+      <small>While Bloom is held, the sound repeats this last slice, like a skipping CD.</small></label>
+    <label class="chk"><input type="checkbox" id="lCrunch"> Mosh crunch</label>
+    <label class="ctl">Crunch amount <output id="crunchO">60%</output>
+      <input type="range" id="crunch" min="0.1" max="1" step="0.05" value="0.6">
+      <small>While moshing, the sound gets crunchy, then clears when the picture is clean.</small></label>
+    <label class="chk"><input type="checkbox" id="lDrone"> Freeze drone</label>
+    <p class="empty">While frozen, a tiny slice of sound loops into a steady hum instead of silence.</p>
+    <label class="chk"><input type="checkbox" id="lTape"> Tape stop</label>
+    <p class="empty">On pause or freeze, the sound winds down like a tape losing power.</p>
   </div>
 </aside>
 </main>
@@ -170,11 +204,11 @@ let rec=null,chunks=[],recExt='webm',resBlob=null,dl=null;
 let audioCtx=null,adest=null,fxIn=null,dryG=null,wetG=null,conv=null,revSrc=null,irTimer=0;
 let freeze=false,revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
 const S={};
-const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s'};
-function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
+const fmt={autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s',emix:v=>Math.round(v*100)+'%',etime:v=>(+v).toFixed(2)+' s',efb:v=>Math.round(v*100)+'%',filt:v=>+v<0?'Muffled '+Math.round(-v*100)+'%':+v>0?'Thin '+Math.round(v*100)+'%':'Off',dist:v=>Math.round(v*100)+'%',crush:v=>Math.round(v*100)+'%',noise:v=>Math.round(v*100)+'%',stlen:v=>v+' ms',crunch:v=>Math.round(v*100)+'%'};
+function readS(){for(const k of['autoLen','gain','resid','range','block','res','cstr','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','stlen','crunch'])S[k]=+$(k).value;S.auto=$('auto').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k of['lStutter','lCrunch','lDrone','lTape'])S[k]=$(k).checked;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
 readS();
 document.querySelectorAll('aside input,aside select').forEach(e=>{if(e.type==='file')return;e.addEventListener('input',()=>{
-  readS();if(e.id==='res'||e.id==='block')resize();if(e.id==='rmix')applyMix();
+  readS();if(e.id==='res'||e.id==='block')resize();applyFx();
   if(e.id==='rsize'){clearTimeout(irTimer);irTimer=setTimeout(buildIR,150)}
   dirty=true})});
 
@@ -422,10 +456,17 @@ function ensureAudio(){
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     fxIn=audioCtx.createGain();dryG=audioCtx.createGain();wetG=audioCtx.createGain();conv=audioCtx.createConvolver();
     const master=audioCtx.createGain();adest=audioCtx.createMediaStreamDestination();
-    fxIn.connect(dryG).connect(master);fxIn.connect(conv).connect(wetG).connect(master);
+    /* source -> glitch processor -> distortion -> filters -> dry + reverb + echo -> speakers + recorder */
+    proc=makeProc();shaper=audioCtx.createWaveShaper();shaper.oversample='4x';
+    lpF=audioCtx.createBiquadFilter();lpF.type='lowpass';lpF.frequency.value=20000;lpF.Q.value=1;
+    hpF=audioCtx.createBiquadFilter();hpF.type='highpass';hpF.frequency.value=10;hpF.Q.value=1;
+    post=audioCtx.createGain();dly=audioCtx.createDelay(2);fbG=audioCtx.createGain();eWet=audioCtx.createGain();
+    fxIn.connect(proc).connect(shaper).connect(lpF).connect(hpF).connect(post);
+    post.connect(dryG).connect(master);post.connect(conv).connect(wetG).connect(master);
+    post.connect(dly);dly.connect(fbG).connect(dly);dly.connect(eWet).connect(master);
     master.connect(audioCtx.destination);master.connect(adest);
     audioCtx.createMediaElementSource(vid).connect(fxIn);
-    buildIR();applyMix();
+    buildIR();applyFx();
   }catch(e){console.error(e)}
 }
 function buildIR(){
@@ -433,6 +474,52 @@ function buildIR(){
   const sr=audioCtx.sampleRate,len=Math.max(1,Math.floor(sr*S.rsize)),b=audioCtx.createBuffer(2,len,sr);
   for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
   conv.buffer=b;
+}
+let proc=null,shaper=null,lpF=null,hpF=null,post=null,dly=null,fbG=null,eWet=null;
+function distCurve(a){const k=a*120,n=2048,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=(1+k)*x/(1+k*Math.abs(x))}return c}
+function applyFx(){
+  if(!audioCtx||!post)return;applyMix();
+  const t=audioCtx.currentTime,f=S.filt;
+  shaper.curve=S.dist>0?distCurve(S.dist):null;post.gain.setTargetAtTime(1/(1+S.dist*0.7),t,0.02);
+  lpF.frequency.setTargetAtTime(f<0?20000*Math.pow(300/20000,-f):20000,t,0.03);
+  hpF.frequency.setTargetAtTime(f>0?20*Math.pow(3000/20,f):10,t,0.03);
+  dly.delayTime.setTargetAtTime(S.etime,t,0.05);fbG.gain.setTargetAtTime(S.efb,t,0.02);eWet.gain.setTargetAtTime(S.emix,t,0.02);
+}
+/* glitch processor: stutter, drone, tape stop, crunch/bitcrusher, noise */
+function makeProc(){
+  const sr=audioCtx.sampleRate,HL=Math.floor(sr*2),hist=[new Float32Array(HL),new Float32Array(HL)];
+  let hw=0,wasBloom=false,wasStop=false,stut=null,tape=null,drone=null,crushCur=0,hL=0,hR=0,hN=0,nzL=0,nzR=0;
+  const grab=(sec,back)=>{const n=Math.max(64,Math.floor(sec*sr)),L=new Float32Array(n),R=new Float32Array(n),st=(hw-back-n+HL*4)%HL;for(let i=0;i<n;i++){L[i]=hist[0][(st+i)%HL];R[i]=hist[1][(st+i)%HL]}return{L,R,n,pos:0}};
+  const p=audioCtx.createScriptProcessor(2048,2,2);
+  p.onaudioprocess=e=>{
+    const ib=e.inputBuffer,ob=e.outputBuffer,N=ob.length;
+    const iL=ib.getChannelData(0),iR=ib.numberOfChannels>1?ib.getChannelData(1):iL;
+    const oL=ob.getChannelData(0),oR=ob.numberOfChannels>1?ob.getChannelData(1):null;
+    const stop=!playing||freeze,bl=bloom&&S.lStutter&&!stop;
+    if(stop&&!wasStop){if(S.lTape)tape=Object.assign(grab(0.7,N),{t:0});if(freeze&&S.lDrone)drone=grab(0.3,N)}
+    if(!stop){tape=null;drone=null}else{if(!S.lTape)tape=null;if(!S.lDrone||!freeze)drone=null}
+    if(bl&&!wasBloom)stut=grab(S.stlen/1000,N);if(!bl)stut=null;
+    wasStop=stop;wasBloom=bl;
+    const moshing=mosh||performance.now()<autoUntil,tgt=Math.max(S.crush,S.lCrunch&&moshing&&!stop?S.crunch:0);
+    crushCur+=(tgt-crushCur)*0.35;if(crushCur<0.005)crushCur=0;
+    const ds=1+Math.floor(crushCur*crushCur*24),step=crushCur>0?2/Math.pow(2,16-crushCur*13):0,fd=Math.floor(sr*0.004),nz=S.noise;
+    for(let i=0;i<N;i++){
+      let l=iL[i],r=iR[i];hist[0][hw]=l;hist[1][hw]=r;hw=(hw+1)%HL;
+      if(stut){const q=stut.pos,g=Math.min(1,q/fd,(stut.n-1-q)/fd);l=stut.L[q]*g;r=stut.R[q]*g;stut.pos=(q+1)%stut.n}
+      if(tape){
+        const rate=Math.max(0,1-tape.t/0.8)**1.5,q=tape.pos,i0=Math.floor(q),fr=q-i0;
+        if(rate<=0.001||i0>=tape.n-2)tape=null;
+        else{const g=Math.min(1,rate*8);l=(tape.L[i0]*(1-fr)+tape.L[i0+1]*fr)*g;r=(tape.R[i0]*(1-fr)+tape.R[i0+1]*fr)*g;tape.pos+=rate;tape.t+=1/sr}
+      }else if(drone){
+        const n=drone.n,a=drone.pos,b=(a+(n>>1))%n,wa=Math.sin(Math.PI*a/n)**2,wb=Math.sin(Math.PI*b/n)**2;
+        l=(drone.L[a]*wa+drone.L[b]*wb)*0.9;r=(drone.R[a]*wa+drone.R[b]*wb)*0.9;drone.pos=(a+1)%n;
+      }
+      if(crushCur>0){if(--hN<=0){hL=l;hR=r;hN=ds}l=Math.round(hL/step)*step;r=Math.round(hR/step)*step}
+      if(nz>0){nzL=nzL*0.6+(Math.random()*2-1)*0.4;nzR=nzR*0.6+(Math.random()*2-1)*0.4;const pop=Math.random()<nz*0.0004?(Math.random()*2-1)*0.5*nz:0;l+=nzL*nz*0.1+pop;r+=nzR*nz*0.1+pop}
+      oL[i]=l;if(oR)oR[i]=r;
+    }
+  };
+  return p;
 }
 function applyMix(){if(!audioCtx||!dryG)return;dryG.gain.value=1-S.rmix*0.6;wetG.gain.value=S.rmix*1.4}
 function startRevAudio(){
@@ -482,7 +569,7 @@ function setBloom(v){
 function toggleMosh(){setMosh(!mosh)}
 function keyframe(){refresh=true;dirty=true;if(freeze)setFreeze(false);if(!playing)setPlay(true)}
 $('moshBtn').onclick=toggleMosh;
-const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize'];
+const FX=['color','cstr','auto','autoLen','gain','resid','range','block','rmix','rsize','emix','etime','efb','filt','dist','crush','noise','lStutter','stlen','lCrunch','crunch','lDrone','lTape'];
 function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
 function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
 $('resetBtn').onclick=()=>{for(const id of FX)setVal(id,def($(id)))};
