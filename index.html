@@ -54,8 +54,8 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
     <canvas id="out" width="960" height="544"></canvas>
     <span class="badge" id="badge">CLEAN</span>
     <span class="rec" id="recBadge">● REC</span>
-    <span class="note" id="note">Demo footage. Add your own clips on the right, or drop them here.</span>
-    <video id="vid" playsinline preload="auto"></video>
+    <span class="note" id="note" data-k="demo">Demo footage. Add your own clips on the right, or drop them here.</span>
+    <video id="vid" playsinline muted preload="auto"></video>
   </div>
   <div class="trans">
     <button id="moshBtn" aria-pressed="false">MOSH</button>
@@ -169,7 +169,7 @@ function demo(c,w,h,t){
     c.fillStyle='#0e1a2b';c.fillRect(0,0,w,h);
     for(let i=0;i<40;i++){const a=t*.6+i;const x=w/2+Math.cos(a*1.3+i)*w*.4*Math.sin(t*.3+i*.2);const y=h/2+Math.sin(a+i*.7)*h*.38;
       c.save();c.translate(x,y);c.rotate(a);c.fillStyle=`hsl(${(i*37+t*60)%360} 85% 60%)`;const s=h*.05+(i%4)*h*.02;c.fillRect(-s/2,-s/2,s,s);c.restore()}
-    c.strokeStyle='#ffffff55';c.lineWidth=3;for(let i=0;i<8;i++){c.beginPath();c.arc(w/2,h/2,(i*h*.09+t*80)%(h*.8),0,7);c.stroke()}
+    c.strokeStyle='#ffffff55';c.lineWidth=3;for(let i=0;i<8;i++){c.beginPath();c.arc(w/2,h/2,Math.abs((i*h*.09+t*80)%(h*.8)),0,7);c.stroke()}
   }
   return sc;
 }
@@ -240,7 +240,8 @@ let lastBadge=null;
 function badge(on){const s=on?(bloom?'BLOOM':'MOSHING'):'CLEAN';if(s!==lastBadge){lastBadge=s;$('badge').textContent=s;$('badge').classList.toggle('on',on)}}
 
 function tick(now){
-  const dt=Math.min(.1,(now-lastNow)/1000);lastNow=now;
+  const dt=Math.max(0,Math.min(.1,(now-lastNow)/1000));lastNow=now;
+  try{
   if(clips.length){
     if(vid.readyState>=2&&vid.videoWidth&&(vid.currentTime!==lastT||dirty||bloom)){if(vid.currentTime!==lastT||dirty){lastT=vid.currentTime;dirty=false;frame()}}
     $('time').textContent=`Clip ${ci+1}/${clips.length} · ${vid.currentTime.toFixed(1)} s`;
@@ -248,6 +249,7 @@ function tick(now){
     if(playing){demoT+=dt;frame()}else if(dirty){dirty=false;frame()}
     $('time').textContent=`Demo · ${demoT.toFixed(1)} s`;
   }
+  }catch(e){console.error(e)}
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -255,7 +257,7 @@ requestAnimationFrame(tick);
 /* clips */
 function renderClips(){
   $('empty').style.display=clips.length?'none':'';
-  $('note').style.display=clips.length?'none':'';
+  if(clips.length&&$('note').dataset.k==='demo')say('');if(!clips.length)say('Demo footage. Add your own clips on the right, or drop them here.','demo');
   const ul=$('clipList');ul.textContent='';
   clips.forEach((c,i)=>{
     const li=document.createElement('li');if(i===ci)li.className='cur';
@@ -274,7 +276,11 @@ function addFiles(files){
 }
 function load(i,autoplay){
   ci=i;vid.src=clips[i].url;lastT=-1;dirty=true;renderClips();
-  vid.onloadedmetadata=()=>{if(i===0&&!buf)resize();if(autoplay||playing)vid.play().catch(()=>{});};
+  vid.onloadedmetadata=()=>{
+    if(!vid.videoWidth){say('This browser can\u2019t show the picture in \u201c'+clips[i].name+'\u201d. Try exporting it as an H.264 MP4.','err');return}
+    if($('note').dataset.k==='err')say('');
+    if(i===0&&!buf)resize();if(autoplay||playing)tryPlay();
+  };
 }
 vid.addEventListener('ended',()=>{
   if(ci<clips.length-1){cut();load(ci+1,true)}
@@ -291,9 +297,17 @@ function ensureAudio(){
   if(audioCtx)return;
   try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();const src=audioCtx.createMediaElementSource(vid);adest=audioCtx.createMediaStreamDestination();src.connect(audioCtx.destination);src.connect(adest)}catch(e){}
 }
+vid.addEventListener('error',()=>{if(clips[ci])say('Couldn\u2019t play \u201c'+clips[ci].name+'\u201d. Try exporting it as an H.264 MP4.','err')});
+function tryPlay(){
+  vid.play().then(()=>{if($('note').dataset.k==='play')say('')}).catch(()=>{
+    vid.muted=true;
+    vid.play().then(()=>{if(!audioCtx)say('Playing muted. Press Play or Record for sound.','play')}).catch(()=>{playing=false;$('playBtn').textContent='Play';say('Press Play to start your clips.','play')});
+  });
+}
+function say(t,k){const n=$('note');n.textContent=t;n.dataset.k=t?k||'':'';n.style.display=t?'':'none'}
 function setPlay(p){
   playing=p;$('playBtn').textContent=p?'Pause':'Play';
-  if(clips.length){ensureAudio();audioCtx?.resume?.();if(p)vid.play().catch(()=>{});else vid.pause()}
+  if(clips.length){vid.muted=false;ensureAudio();audioCtx?.resume?.();if(p)tryPlay();else vid.pause()}
 }
 function restart(){
   buf=null;autoUntil=0;demoT=0;lastScene=0;
