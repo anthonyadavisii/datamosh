@@ -136,9 +136,10 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-h
   </div>
   <div class="box">
     <h2>Glitch</h2>
-    <label class="ctl">Mosh strength <output id="strO">70%</output>
+    <label class="ctl">Auto-mosh strength <output id="strO">70%</output>
       <input type="range" id="str" min="0.3" max="1" step="0.05" value="0.7">
-      <small>Lower lets the smear fade back to the clean picture. 100% never fades.</small></label>
+      <small>Lower lets the smear at cuts fade back to the clean picture. 100% never fades. MOSH and Keyframe hold without fading.</small></label>
+    <label class="chk"><input type="checkbox" id="fadeAll"> Fade manual mosh too</label>
     <label class="chk"><input type="checkbox" id="seekMosh"> Mosh when seeking</label>
     <label class="chk"><input type="checkbox" id="auto" checked> Auto-mosh at every cut</label>
     <label class="ctl">Auto-mosh length <output id="autoLenO">3 s</output>
@@ -183,7 +184,7 @@ let audioCtx=null,adest=null,fxIn=null,dryG=null,wetG=null,conv=null,revSrc=null
 let freeze=false,revT=0,revIdx=-1,revBm=null,revBusy=false,waiting=false,prepQ=Promise.resolve();
 const S={};
 const fmt={str:v=>Math.round(v*100)+'%',autoLen:v=>v+' s',gain:v=>(+v).toFixed(1)+'×',resid:v=>(+v).toFixed(2),range:v=>v,cstr:v=>Math.round(v*100)+'%',rmix:v=>Math.round(v*100)+'%',rsize:v=>(+v).toFixed(1)+' s'};
-function readS(){for(const k of['str','autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.seekMosh=$('seekMosh').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
+function readS(){for(const k of['str','autoLen','gain','resid','range','block','res','cstr','rmix','rsize'])S[k]=+$(k).value;S.auto=$('auto').checked;S.seekMosh=$('seekMosh').checked;S.fadeAll=$('fadeAll').checked;S.loop=$('loop').checked;S.color=$('color').value;for(const k in fmt)$(k+'O').textContent=fmt[k]($(k).value)}
 readS();
 document.querySelectorAll('aside input,aside select').forEach(e=>{if(e.type==='file')return;e.addEventListener('input',()=>{
   readS();if(e.id==='res'||e.id==='block')resize();if(e.id==='rmix')applyMix();
@@ -288,7 +289,7 @@ function frame(){
   }
   const bw=W/S.block,bh=H/S.block;
   if(!(bloom&&vec&&vec.length===bw*bh*2))vec=match(aPrev,g,aw,bw,bh,S.range);
-  const B=S.block,gain=S.gain,r=S.resid,hl=(1-S.str)**2*0.25;
+  const B=S.block,gain=S.gain,r=S.resid,hl=(mosh&&!S.fadeAll)?0:1-(1-(1-S.str)**2*0.25)**Math.min(4,Math.max(.5,(performance.now()-lastFT)/33));lastFT=performance.now();
   for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){
     const k=(by*bw+bx)*2,dx=Math.round(vec[k]*sc*gain),dy=Math.round(vec[k+1]*sc*gain);
     for(let y=0;y<B;y++){
@@ -306,7 +307,7 @@ function frame(){
   const t=buf;buf=nb;nb=t;prevSrc.set(cur);aPrev=g;
   show(buf);
 }
-let lastBadge=null;
+let lastBadge=null,lastFT=0;
 function badge(on){const s=on?(bloom?'BLOOM':'MOSHING'):'CLEAN';if(s!==lastBadge){lastBadge=s;$('badge').textContent=s;$('badge').classList.toggle('on',on)}}
 
 function tick(now){
@@ -523,7 +524,7 @@ function setFreeze(v){
 }
 function setBloom(v){bloom=v;$('bloomBtn').setAttribute('aria-pressed',v)}
 $('moshBtn').onclick=()=>setMosh(!mosh);
-const FX=['color','cstr','str','seekMosh','auto','autoLen','gain','resid','range','block','rmix','rsize'];
+const FX=['color','cstr','str','seekMosh','fadeAll','auto','autoLen','gain','resid','range','block','rmix','rsize'];
 function setVal(id,v){const e=$(id);if(e.type==='checkbox'){if(e.checked===v)return;e.checked=v}else{if(e.value===String(v))return;e.value=v}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}
 function def(e){return e.type==='checkbox'?e.defaultChecked:e.tagName==='SELECT'?([...e.options].find(o=>o.defaultSelected)||e.options[0]).value:e.defaultValue}
 $('resetBtn').onclick=()=>{for(const id of FX)setVal(id,def($(id)))};
