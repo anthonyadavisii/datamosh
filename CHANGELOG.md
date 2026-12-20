@@ -2,6 +2,10 @@
 
 Times are US Central. Versions 1–11 were rebuilt from the original edits and checked: v4 matches a saved copy byte for byte, and v11 matches the version that was live.
 
+## v14 — 2026-12-20 12:30
+- Pressing Bloom (B or the button) turns MOSH on and keeps it on after you let go, so Bloom can restart a mosh. Holding still repeats the current motion; M turns mosh off.
+- Same change as v6.4 on the `claude/v6-keyboard` branch.
+
 ## v13 — 2026-12-20 12:25
 - Holding Bloom (B or the button) turns moshing on even if MOSH was off; letting go turns it back off. If MOSH was already on, Bloom leaves it on. Pressing M while holding Bloom takes over.
 - Keyframe (K or the button) still snaps to a clean frame, and now also unfreezes and starts playback if paused (resuming a paused recording).

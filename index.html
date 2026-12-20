@@ -69,7 +69,7 @@ kbd{font:600 12px "IBM Plex Sans";border:1px solid var(--line);border-radius:4px
   </div>
   <div class="trans">
     <button id="moshBtn" aria-pressed="false">MOSH</button>
-    <button id="bloomBtn" aria-pressed="false" title="Hold to repeat the current motion; turns mosh on while held (B)">Bloom (hold)</button>
+    <button id="bloomBtn" aria-pressed="false" title="Turns mosh on and keeps it on; hold to repeat the current motion (B)">Bloom (hold)</button>
     <button id="keyBtn" title="Snap to a clean frame; also unfreezes and plays (K)">Keyframe</button>
     <button id="frzBtn" aria-pressed="false" title="Freeze the picture while recording keeps going">Freeze</button>
     <button id="playBtn">Pause</button>
@@ -522,14 +522,12 @@ function setFreeze(v){
   if(c.rev){if(v||!playing)stopRevAudio();else startRevAudio()}
   else if(v)vid.pause();else if(playing)tryPlay();
 }
-let bloomMosh=false;
 function setBloom(v){
   if(v===bloom)return;
   bloom=v;$('bloomBtn').setAttribute('aria-pressed',v);
-  if(v&&!mosh&&!(performance.now()<autoUntil)){bloomMosh=true;setMosh(true)}
-  else if(!v&&bloomMosh){bloomMosh=false;setMosh(false)}
+  if(v&&!mosh)setMosh(true);
 }
-function toggleMosh(){bloomMosh=false;setMosh(!mosh)}
+function toggleMosh(){setMosh(!mosh)}
 function keyframe(){refresh=true;dirty=true;if(freeze)setFreeze(false);if(!playing)setPlay(true)}
 $('moshBtn').onclick=toggleMosh;
 const FX=['color','cstr','str','seekMosh','fadeAll','auto','autoLen','gain','resid','range','block','rmix','rsize'];
